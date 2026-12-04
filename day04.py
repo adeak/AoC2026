@@ -10,16 +10,9 @@ def day04(inp, part2=False):
         min_cost = float('inf')
         for length in range(1, len(line) + 1):
             # try to cover the pattern in `length` characters, costing `length` money
-            seen_chars = {}
-            for i, c in enumerate(line):
-                if c == '?':
-                    # wildcard, ignore
-                    continue
-
-                i_mod = i % length
-                if i_mod not in seen_chars:
-                    seen_chars[i_mod] = c
-                elif seen_chars[i_mod] != c:
+            for start in range(length):
+                chars_mod_length = set(line[start::length])
+                if len(chars_mod_length - {'?'}) > 1:
                     # mismatch, abort this length
                     break
             else:
