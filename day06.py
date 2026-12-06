@@ -2,6 +2,8 @@ from collections import defaultdict
 from copy import deepcopy
 from itertools import cycle
 
+import numpy as np
+
 
 def day06(inp, testinp=False):
     dat = inp.splitlines()
@@ -57,7 +59,7 @@ def day06(inp, testinp=False):
         first_edges = list(conns[corner])
         next_corner, = (conns[first_edges[0]] & conns[first_edges[1]]) - {corner}
         pos = coords[corner]
-        next_pos = pos[0] + 1, pos[1] + 1  # position of next corner
+        next_pos = pos[0] + 1, pos[1] + 1
 
         # now `coords` contains all edges, strip off a layer for faster logistics
         prev_conns = deepcopy(conns)
@@ -77,50 +79,44 @@ def day06(inp, testinp=False):
 
     part1 = middle
 
-    # part 2: transform the grid with reference coordinate system around lights 1, 2 and 3
+    # part 2: construct the coordinates of light 2026 from (2 - 1) and (3 - 1) with origin at light 1
     if testinp:
         target = 7
-        expected_ref_poses = [
+        expected_ref_poses = np.array([
             [11, 20],
             [10, 22],
             [12, 20],
-        ]
+        ])
     else:
         target = 2026
-        expected_ref_poses = [
+        expected_ref_poses = np.array([
             [47, 30],
             [29, 59],
             [56, 35],
-        ]
+        ])
 
-    for flip_xy in False, True:
-        if flip_xy:
-            for key, coord in coords.items():
-                coords[key] = coord[::-1]
-        for _ in range(4):
-            # rotate coords by 90 degrees at the end
-            origin = coords[1]
-            ref_poses = [coords[i] for i in range(1, 4)]
-            ref_deltas = [
-                [ref_poses[ind1][0] - ref_poses[ind2][0], ref_poses[ind1][1] - ref_poses[ind2][1]]
-                for ind1, ind2 in [(1, 0), (2, 0)]
-            ]
-            expected_deltas = [
-                [expected_ref_poses[ind1][0] - expected_ref_poses[ind2][0], expected_ref_poses[ind1][1] - expected_ref_poses[ind2][1]]
-                for ind1, ind2 in [(1, 0), (2, 0)]
-            ]
-            if ref_deltas == expected_deltas:
-                # we've got a match
-                x = coords[target][0] - origin[0] + expected_ref_poses[0][0]
-                y = coords[target][1] - origin[1] + expected_ref_poses[0][1]
-                part2 = f'{x},{y}'
-                return part1, part2
+    target_pos = coords[target]
+    ref_poses = np.array([coords[i] for i in range(1, 4)])
+    basis = np.array([
+        ref_poses[ind1] - ref_poses[ind2]
+        for ind1, ind2 in [(1, 0), (2, 0)]
+    ])
+    # target_pos = ref_poses[0] + u*basis[0] + v*basis[1]
+    # u*basis[0] + v*basis[1] = target_pos - ref_poses[0]
+    # [u, v] @ basis = target_pos - ref_poses
+    u, v = np.linalg.solve(basis.T, target_pos - ref_poses[0])
 
-            # rotate by 90 degrees around `origin`
-            for key, coord in coords.items():
-                coord_shifted = coord[0] - origin[0], coord[1] - origin[1]
-                coord_rotated = -coord_shifted[1], coord_shifted[0]
-                coords[key] = coord_rotated[0] + origin[0], coord_rotated[1] + origin[1]
+    # now convert to `expected_ref_poses` basis
+    expected_basis = np.array([
+        expected_ref_poses[ind1] - expected_ref_poses[ind2]
+        for ind1, ind2 in [(1, 0), (2, 0)]
+    ])
+    expected_pos = (
+        expected_ref_poses[0] + u*expected_basis[0] + v*expected_basis[1]
+    ).round().astype(int)
+    part2 = f'{expected_pos[0]},{expected_pos[1]}'
+
+    return part1, part2
 
 
 if __name__ == "__main__":
